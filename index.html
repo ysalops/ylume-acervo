@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Ylume · Checklist do acervo médico</title>
+
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside>
+        <div class="brand">
+          <div class="mark">Y</div>
+          <div><strong>Ylume</strong><small>Medical Questions API</small></div>
+        </div>
+        <div class="mode-nav">
+          <button id="modeCollect" class="active" aria-pressed="true">
+            Coleta de provas<small>ENARE, ENAMED, ENADE e ABEM</small></button
+          ><button id="modeSources" aria-pressed="false">
+            Pesquisa de fontes<small>244 instituições e exames</small>
+          </button>
+        </div>
+        <div id="sourceNav" hidden>
+          <div class="nav-title">Acervo nacional</div>
+          <nav class="nav" id="nav" aria-label="Categorias"></nav>
+        </div>
+        <div class="side-note">
+          Marque a pesquisa ao concluir cada item. Anote os links oficiais, anos
+          e gabaritos encontrados.
+        </div>
+      </aside>
+      <main>
+        <section id="collectPanel">
+          <header class="header">
+            <div>
+              <div class="kicker">Acervo nacional · Coleta</div>
+              <h1>Provas e gabaritos</h1>
+              <p>
+                ENARE, ENAMED, ENADE Medicina e ABEM · acompanhe o que já
+                recebemos e encontre os arquivos que faltam.
+              </p>
+            </div>
+            <div class="actions">
+              <button class="btn" id="collectImport">Importar backup</button
+              ><button class="btn primary" id="collectExport">
+                Exportar progresso
+              </button>
+            </div>
+          </header>
+          <div class="overview collect-overview">
+            <div class="metric">
+              <div class="cap">Acervo baixado</div>
+              <strong id="cPercent"></strong>
+              <div class="progress-track">
+                <div class="progress-bar" id="cBar"></div>
+              </div>
+              <div class="sub" id="cFraction"></div>
+            </div>
+            <div class="metric">
+              <div class="cap">PDFs confirmados</div>
+              <strong id="cDone"></strong>
+              <div class="sub">Validados no lote</div>
+            </div>
+            <div class="metric">
+              <div class="cap">Faltam baixar</div>
+              <strong id="cPending"></strong>
+              <div class="sub">Não marcados por você</div>
+            </div>
+            <div class="metric">
+              <div class="cap">Recebidos por você</div>
+              <strong id="cManual"></strong>
+              <div class="sub">Aguardando validação</div>
+            </div>
+          </div>
+          <div class="collect-callout">
+            <strong>Como usar:</strong> clique na edição, abra o PDF oficial e
+            marque “Já baixei” apenas após salvar o arquivo. Envie seus PDFs ou
+            o ZIP para validação. O painel não baixa automaticamente; as
+            marcações ficam no navegador.
+          </div>
+          <div class="collect-callout confirmed">
+            <strong>Revalida · baixado</strong>
+            <span class="pill ok">Aguardando envio</span>
+            <div>
+              A coleta do Revalida aguarda conferência. Esses arquivos ainda não
+              entram nos totais validados abaixo.
+            </div>
+          </div>
+          <div class="collect-callout confirmed">
+            <strong>ENARE 2022/2023 · 98 PDFs baixados</strong>
+            <span class="pill ok">Aguardando validação</span>
+            <div>
+              Os 98 arquivos foram pré-marcados na versão inicial e aguardam
+              validação.
+            </div>
+          </div>
+          <h2 class="collect-heading">Edições</h2>
+          <div id="cEditions" class="edition-grid"></div>
+          <div class="section collector">
+            <div class="section-head">
+              <div>
+                <h2>Documentos</h2>
+                <div class="hint" id="cListCount"></div>
+              </div>
+              <button class="btn" id="cReset">Limpar filtros</button>
+            </div>
+            <div class="toolbar collector-toolbar">
+              <div class="search">
+                <input
+                  id="cSearch"
+                  placeholder="Buscar por especialidade, código ou nome do arquivo…"
+                  aria-label="Buscar documento"
+                />
+              </div>
+              <select class="filter" id="cEdition" aria-label="Edição"></select
+              ><select class="filter" id="cStatus" aria-label="Status">
+                <option value="pending">Faltam baixar</option>
+                <option value="all">Todos os documentos</option>
+                <option value="done">Baixados e validados</option>
+                <option value="manual">Baixei por conta própria</option>
+                <option value="error">Falha na última tentativa</option></select
+              ><select class="filter" id="cType" aria-label="Tipo de documento">
+                <option value="all">Todos os tipos</option>
+                <option value="Prova">Provas</option>
+                <option value="Gabarito">Gabaritos</option>
+                <option value="Outro">Outros</option>
+              </select>
+            </div>
+            <div id="cDocs"></div>
+            <div class="collect-pagination">
+              <button class="btn" id="cPrev">Anterior</button
+              ><span id="cPage"></span
+              ><button class="btn" id="cNext">Próxima</button>
+            </div>
+          </div>
+          <p class="footer">
+            Os totais correspondem aos links catalogados, não a um censo
+            integral de todos os exames. PDF público não implica licença de
+            redistribuição. Os nomes resumidos vêm dos nomes de arquivo;
+            consulte o título do documento para confirmação.
+          </p>
+        </section>
+
+        <section id="sourcePanel" hidden>
+          <header class="header">
+            <div>
+              <div class="kicker">Pesquisa de fontes</div>
+              <h1>Checklist do acervo médico</h1>
+              <p>
+                Marque a pesquisa ao concluí-la. O progresso fica neste
+                navegador. Use Exportar progresso antes de mudar de aparelho ou
+                endereço.
+              </p>
+            </div>
+            <div class="actions">
+              <button class="btn" id="importBtn">Importar backup</button>
+              <button class="btn" id="csvBtn">Exportar CSV</button>
+              <button class="btn primary" id="exportBtn">
+                Exportar progresso
+              </button>
+              <input
+                type="file"
+                id="fileInput"
+                accept=".json,application/json"
+              />
+            </div>
+          </header>
+          <section class="inv">
+            <button id="pickCatalog" class="btn primary">
+              Importar catálogos</button
+            ><input
+              type="file"
+              id="catalogInput"
+              hidden
+              multiple
+              accept=".json"
+            />
+            <strong id="figures"></strong>
+            <p>
+              Inclui os lotes de residência 15.0 e 15.1. Importe lista.json ou
+              catalogo.json para somar outros lotes. A contagem usa o SHA-256
+              dos catálogos, sem verificar os PDFs no disco.
+            </p>
+            <div id="feedback" role="status"></div>
+            <details open>
+              <summary>Arquivos por instituição ou processo</summary>
+              <div id="dist"></div>
+            </details>
+            <details>
+              <summary id="bindInfo"></summary>
+              <div id="bindRows"></div>
+            </details>
+          </section>
+          <div class="overview" aria-label="Resumo">
+            <div class="metric">
+              <div class="cap">Progresso geral</div>
+              <strong id="percent">0%</strong>
+              <div class="progress-track">
+                <div id="overallBar" class="progress-bar"></div>
+              </div>
+              <div class="sub" id="fraction"></div>
+            </div>
+            <div class="metric">
+              <div class="cap">Concluídos</div>
+              <strong id="doneCount">0</strong>
+              <div class="sub">Pesquisas marcadas</div>
+            </div>
+            <div class="metric">
+              <div class="cap">Pendentes</div>
+              <strong id="pendingCount">0</strong>
+              <div class="sub">Itens para pesquisar</div>
+            </div>
+            <div class="metric">
+              <div class="cap">Com registros</div>
+              <strong id="withLinks">0</strong>
+              <div class="sub">Links ou anotações</div>
+            </div>
+          </div>
+          <div class="toolbar">
+            <div class="search">
+              <input
+                id="search"
+                placeholder="Pesquisar instituição, especialidade ou UF…"
+                aria-label="Pesquisar itens"
+              />
+            </div>
+            <select class="filter" id="status" aria-label="Filtrar status">
+              <option value="all">Todos os status</option>
+              <option value="pending">Pendentes</option>
+              <option value="done">Concluídos</option>
+              <option value="notes">Com registros</option>
+            </select>
+            <label class="toggle"
+              ><input type="checkbox" id="priority" /> Apenas prioridades</label
+            >
+          </div>
+          <p class="saved" id="saveState" role="status">
+            Progresso salvo localmente neste navegador.
+          </p>
+          <div id="sections"></div>
+          <div class="footer">
+            Lista de pesquisa, não um censo de instituições. Provas e gabaritos
+            podem não estar disponíveis publicamente. A disponibilidade de um
+            material não equivale à autorização de redistribuição. Exporte o
+            progresso para fazer backup e compartilhar com a Ylume.
+          </div>
+        </section>
+      </main>
+    </div>
+    <script src="./app.js"></script>
+  </body>
+</html>
