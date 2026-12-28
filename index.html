@@ -9,6 +9,8 @@
 @media(max-width:720px){body{font-size:13px}.hero{grid-template-columns:1.5fr 1fr;gap:10px;margin:12px 0;background:radial-gradient(ellipse 40% 50% at 78% 26%,#eee8ff,transparent),white}#metrics{grid-column:1/-1;grid-template-columns:repeat(4,1fr);gap:4px}#metrics b{font-size:20px}#metrics button{font-size:11px;padding:6px}.logo{font-size:21px;gap:4px}.logo svg{width:29px}.actions,nav,.editbar div{gap:4px}.actions button,nav button,.editbar button{padding:8px}.eyebrow{font-size:9px;letter-spacing:1px}h1{font-size:23px}.progressHead{margin:8px 0;font-size:11px}#version{font-size:11px}.filters,.heading,#bulk{padding:12px}.filters input{flex-basis:100%}.filters button,.filters select{padding:8px;font-size:12px}.filters select{max-width:43%}.scroll td,.scroll th,.scroll td:first-child,.scroll th:first-child{padding:10px 4px;width:auto;font-size:12px}.scroll td.name{min-width:92px;overflow-wrap:anywhere}.scroll td.qty input{width:62px}.scroll td button.simple{padding:3px;font-size:11px}.chart{grid-template-columns:1fr 80px}.chart i,.chart .track{display:none}.pager{padding:10px}.pager span{font-size:11px}.pager button{padding:6px}.editbar{top:0}#toast{width:90%}}
 @media(max-width:940px){#groups button{flex:0 0 auto}#groups{gap:4px;padding-bottom:3px}#groups button.active{box-shadow:inset 0 0 0 1px #e1d5ff}}
 @media(max-width:720px){.progressHead{gap:4px;font-size:10px}.progressHead strong{font-size:12px}.scroll th button{font-size:11px}#bulk button{padding:6px;font-size:12px}#bulk{gap:5px}#bulk label{font-size:12px}#metrics button{padding:6px 4px}.editbar{position:static}}
+
+td.qty input[type=number]{padding:5px 9px;color:var(--p);font-weight:650;font-size:15px;background:#faf9ff;border-color:#ded7f2;font-variant-numeric:tabular-nums}td.qty input[type=number]:hover,td.qty input[type=number]:focus{background:white;border-color:var(--p)}@media(max-width:720px){td.qty input[type=number]{padding:5px;font-size:14px}}
 </style></head>
 <body>
 <header><div class="wrap bar"><div class="logo"><svg width="37" height="37" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M19 9C18 2 8 5 9 11C2 13 4 19 5 20C1 24 5 31 9 30C10 37 19 36 19 31ZM21 9C22 2 32 5 31 11C38 13 36 19 35 20C39 24 35 31 31 30C30 37 21 36 21 31ZM9 11Q9 16 13 16M31 11Q31 16 27 16M9 30Q8 24 13 24M31 30Q32 24 27 24M19 22L14 19M21 22L26 19"/></svg>Cortex <small>API</small></div>
@@ -108,14 +110,41 @@ function table(){
  const start=page*limit;
  $('rows').innerHTML=list.slice(start,start+limit).map(i=>{
  const r=rec(i.id),name=esc(i.name);
- return '<tr data-id="'+i.id+'" class="'+(r.done?'finished':'')+'">'+(editing?'<td><input type="checkbox" class="pick" aria-label="Selecionar '+name+'" '+(marked.has(i.id)?'checked':'')+'></td>':'')+'<td class="done"><input type="checkbox" class="check" aria-label="Concluir '+name+'" '+(r.done?'checked ':'')+(editing?'':'disabled')+'></td><td class="name">'+(i.priority?'<em title="Prioridade">★</em> ':'')+name+'<small>'+esc(i.section)+' · '+esc(i.group.short)+(r.notes?' · Nota':'')+'</small></td><td class="qty">'+(editing?'<input type="number" min="0" max="99999999" step="1" inputmode="numeric" aria-label="PDFs de '+name+'" value="'+r.n+'">':'<b>'+fmt(r.n)+'</b>')+'</td><td><button class="simple">'+(editing?'Editar':'Detalhes')+'</button></td></tr>'
+ return '<tr data-id="'+i.id+'" class="'+(r.done?'finished':'')+'">'+(editing?'<td><input type="checkbox" class="pick" aria-label="Selecionar '+name+'" '+(marked.has(i.id)?'checked':'')+'></td>':'')+'<td class="done"><input type="checkbox" class="check" aria-label="Concluir '+name+'" '+(r.done?'checked ':'')+(editing?'':'disabled')+'></td><td class="name">'+(i.priority?'<em title="Prioridade">★</em> ':'')+name+'<small>'+esc(i.section)+' · '+esc(i.group.short)+(r.notes?' · Nota':'')+'</small></td><td class="qty">'+(!preview?'<input type="number" min="0" max="99999999" step="1" inputmode="numeric" aria-label="PDFs de '+name+'" value="'+r.n+'">':'<b>'+fmt(r.n)+'</b>')+'</td><td><button class="simple">'+(editing?'Editar':'Detalhes')+'</button></td></tr>'
  }).join('')||'<tr><td colspan="5">Nenhuma fonte encontrada. Limpe os filtros.</td></tr>';
  $('range').textContent=list.length?(start+1)+'–'+Math.min(start+limit,list.length)+' de '+list.length:'0 resultados';$('prev').disabled=!page;$('next').disabled=start+limit>=list.length;selected()
 }
+$('rows').addEventListener('pointerdown',e=>{if(e.target.type==='number'&&document.activeElement!==e.target)e.target.dataset.select='1'});
+$('rows').addEventListener('click',e=>{if(e.target.type==='number'&&e.target.dataset.select){delete e.target.dataset.select;e.target.select()}});
 $('rows').onfocusin=e=>{if(e.target.type==='number'){e.target.dataset.start=e.target.value;e.target.select()}};
 $('rows').oninput=e=>{
- const input=e.target;if(!editing||input.type!=='number')return;if(!input.validity.valid){say('Use uma quantidade inteira de 0 a 99.999.999.');return}
- const id=input.closest('tr').dataset.id;if(input.dataset.start!==undefined){remember();delete input.dataset.start}
+ const input=e.target;if(preview||input.type!=='number')return;if(!input.validity.valid){say('Use uma quantidade inteira de 0 a 99.999.999.');return}
+ const id=input.closest('tr').dataset.id;
+ if(!editing){
+   const previous=restore();
+   if(previous){
+     if(!confirm('Há um rascunho local. Retomar esse rascunho e aplicar a nova quantidade?')){input.value=rec(id).n;input.select();return}
+     data=previous;
+   }
+   editing=true;
+   $('editbar').hidden=false;$('banner').hidden=true;$('edit').textContent='Sair da edição';
+   $('preview').textContent='Prévia';$('undo').hidden=false;
+   const changed=input.value;
+   remember();patch(id,{n:num(changed)});save();
+   if(previous){
+    for(const row of $('rows').querySelectorAll('tr[data-id]')){
+      const v=rec(row.dataset.id);row.querySelector('.check').checked=v.done;row.classList.toggle('finished',v.done);
+      if(row.dataset.id!==id)row.querySelector('input[type=number]').value=v.n;
+    }
+   }
+   $('bulk').hidden=$('selCol').hidden=false;
+   for(const tr of $('rows').querySelectorAll('tr[data-id]')){
+     const td=tr.insertCell(0),pick=document.createElement('input');pick.type='checkbox';pick.className='pick';pick.setAttribute('aria-label','Selecionar '+all[tr.dataset.id].name);td.append(pick);
+     tr.querySelector('.check').disabled=false;tr.querySelector('.simple').textContent='Editar';
+   }
+   selected();metrics();delete input.dataset.start;return;
+ }
+ if(input.dataset.start!==undefined){remember();delete input.dataset.start}
  patch(id,{n:num(input.value)});save();metrics()
 };
 $('rows').onfocusout=e=>{if(e.target.type==='number')e.target.value=rec(e.target.closest('tr').dataset.id).n};
