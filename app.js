@@ -1976,7 +1976,7 @@ function makeItem(it, g) {
       render();
   };
   if (stats.has(it.id))
-    line.append(el("span", "tag", sum(stats.get(it.id)) + " PDFs"));
+    line.append(el("span", "tag", sum(stats.get(it.id)) + (sum(stats.get(it.id)) === 1 ? " PDF" : " PDFs")));
   if (it.priority) line.append(el("span", "tag", "Prioridade"));
   const links = el("div", "links");
   if (it.official && !pesquisaHospitais.has(it.id))
@@ -6505,12 +6505,13 @@ for (const [hash, v] of Object.entries(baseFiles)) inventory.set(hash, v);
 try {
   restorePDF(JSON.parse(localStorage.getItem(fkey)));
 } catch {}
-let stats = new Map();
+let stats = new Map(), diskInventory = null;
 function refreshPDF() {
+  const shown = diskInventory ?? inventory;
   const byName = new Map(),
     total = [0, 0, 0];
   stats.clear();
-  for (const [name, i] of inventory.values()) {
+  for (const [name, i] of shown.values()) {
     total[i]++;
     const key = keyOf(name) || name,
       id = bindings.get(key) || labels.get(key);
@@ -6520,14 +6521,9 @@ function refreshPDF() {
     if (!stats.has(tag)) stats.set(tag, [0, 0, 0]);
     stats.get(tag)[i]++;
   }
-  $("figures").textContent =
-    inventory.size +
-    " PDFs únicos · " +
-    total[0] +
-    " provas · " +
-    total[1] +
-    " gabaritos" +
-    (total[2] ? " · " + total[2] + " outros" : "");
+  const countText=(n,one,many=one+"s")=>n+" "+(n===1?one:many);
+  const breakdown=v=>[countText(v[0],"prova"),countText(v[1],"gabarito"),...(v[2]?[countText(v[2],"outro")]:[])].join(" · ");
+  $("figures").textContent=countText(shown.size,"PDF único","PDFs únicos")+" · "+breakdown(total);
   const list = $("dist");
   list.replaceChildren();
   for (const [id, v] of [...stats].sort((a, b) => sum(b[1]) - sum(a[1]))) {
@@ -6535,16 +6531,8 @@ function refreshPDF() {
       name = itemMap.get(id)?.name || byName.get(id.substring(9))?.name;
     line.append(
       el("span", "", name),
-      el("b", "", sum(v) + " PDFs"),
-      el(
-        "small",
-        "",
-        v[0] +
-          " provas · " +
-          v[1] +
-          " gabaritos" +
-          (v[2] ? " · " + v[2] + " outros" : ""),
-      ),
+      el("b", "", countText(sum(v),"PDF")),
+      el("small", "", breakdown(v))
     );
     list.append(line);
   }
@@ -6554,6 +6542,7 @@ function refreshPDF() {
     "Vincular instituições · " +
     [...byName.values()].filter((o) => !o.id).length +
     " sem vínculo";
+  if (!edit.parentElement.open) return;
   for (const [key, { name, id, n }] of byName) {
     const line = el("label", "bindLine"),
       select = el("select");
@@ -14227,3 +14216,153 @@ $("fileInput").onchange = async (e) => {
 };
 renderCollector();
 cSetMode("sources");
+
+// A directory handle is stored only in this browser. No files are uploaded.
+(() => {
+  const choose=$('chooseDir'), sync=$('syncDir'), leave=$('leaveDir'),
+    status=$('dirState'), hint=$('dirHint'), original=hint.textContent;
+  const links=$('bindRows').parentElement;
+  links.addEventListener('toggle',()=>{if(links.open) refreshPDF()});
+  if(!window.showDirectoryPicker || !window.crypto?.subtle){
+    choose.disabled=true;
+    status.textContent='Para conectar uma pasta, abra o site em HTTPS no Chrome ou Edge para computador.';
+    return;
+  }
+  let root=null, epoch=0, busy=false, cache=new Map(), last=0, paused=false, remembered=true;
+  function message(text, error=false){status.textContent=text;status.dataset.error=String(error)}
+  function controls(){
+    sync.hidden=leave.hidden=!root;
+    sync.disabled=busy;
+    choose.hidden=!!root;
+    $('pickCatalog').hidden=!!root;
+    $('feedback').hidden=!!root;
+    sync.textContent=paused?'Autorizar leitura':busy?'Contando…':'Atualizar agora';
+    hint.textContent=root?'Somente PDFs da pasta e subpastas. Cópias idênticas contam uma vez. A instituição e o tipo vêm dos catálogos ou do caminho do arquivo. A verificação roda a cada minuto com esta aba visível. Nenhum PDF é enviado.':original;
+  }
+  function storage(action,value){
+    return new Promise((resolve,reject)=>{
+      const req=indexedDB.open('ylume-pasta-v1',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('config');
+      req.onerror=()=>reject(req.error);
+      req.onsuccess=()=>{
+        const db=req.result,tx=db.transaction('config',action==='get'?'readonly':'readwrite'),store=tx.objectStore('config');
+        const op=action==='get'?store.get('dir'):action==='put'?store.put(value,'dir'):store.delete('dir');
+        tx.oncomplete=()=>{db.close();resolve(op.result)};
+        tx.onabort=()=>{db.close();reject(tx.error)};
+      };
+    });
+  }
+  const norm=s=>normalize(s).replace(/[^a-z0-9]+/g,' ').trim();
+  const generic=/^(?:provas?|pdfs?|arquivos?|gabaritos?|acervo|universidades (?:privadas|publicas)|privadas|publicas|residencias(?: medicas)?|hospitais|concursos|documentos|lote ?\d+|parte ?\d+|20\d\d.*|[a-z]{2})$/;
+  function infer(path){
+    const parts=path.split('/'),file=parts.pop().replace(/\.pdf$/i,'');
+    let name=parts.find(p=>labels.has(keyOf(p))||bindings.has(keyOf(p)));
+    if(!name) name=parts.find(p=>!generic.test(norm(p))&&!/^[a-f0-9]{12,}$/i.test(p));
+    const national=norm(path).match(/\b(enare|enamed|enade|revalida)\b/);
+    if(national&&!name?.match(/^[a-z]{2,6}$/i))name=national[1]==='enade'?'ENADE Medicina':national[1].toUpperCase();
+    let words=norm(file);
+    if(!/\b(gabaritos?|gab|provas?|cadernos?|questoes)\b/.test(words)) words=norm(parts.join('/'));
+    const kind=/\b(gabaritos?|gab)\b/.test(words)?1:/\b(provas?|cadernos?|questoes)\b/.test(words)?0:2;
+    return [(name||'Sem instituição').slice(0,130),kind];
+  }
+  function metadata(json,map){
+    const rows=Array.isArray(json)?json:Object.values(json?.arquivos||{});
+    for(const r of rows){
+      const hash=String(r?.sha256||'').toLowerCase(),name=r?.campus||r?.instituicao||r?.institution;
+      if(!/^[a-f0-9]{64}$/.test(hash)||typeof name!=='string'||!name.trim())continue;
+      const t=norm(r.tipo||r.type||'');
+      map.set(hash,[name.trim().slice(0,130),t.includes('gabarito')?1:t.includes('prova')?0:2]);
+    }
+  }
+  async function digest(file){
+    const bytes=await file.arrayBuffer();
+    if(!new TextDecoder().decode(bytes.slice(0,1024)).includes('%PDF-'))return null;
+    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+  }
+  async function scan(force=false){
+    if(!root||busy||paused)return;
+    const token=epoch, dir=root, next=new Map(), meta=new Map(), unique=new Map();
+    let visited=0,fail=0,badMeta=0,dupes=0,changed=force||diskInventory===null;
+    busy=true;controls();
+    async function walk(folder,prefix){
+      for await (const [name,h] of folder.entries()){
+        if(epoch!==token)return;
+        const path=prefix+name;
+        if(h.kind==='directory'){
+          if(!/^\.(git|svn)$/i.test(name))await walk(h,path+'/');
+          continue;
+        }
+        const catalog=/^(lista|catalogo)\.json$/i.test(name);
+        if(!catalog&&!/\.pdf$/i.test(name))continue;
+        try{
+          const f=await h.getFile(),old=cache.get(path);
+          const reuse=!force&&old&&old.size===f.size&&old.time===f.lastModified;
+          
+          let value;
+          if(catalog){
+            value=reuse?old.value:JSON.parse((await f.text()).replace(/^\uFEFF/,''));
+            metadata(value,meta);
+          }else{
+            visited++;
+            if(visited%50===0&&epoch===token&&!reuse)message('Lendo '+dir.name+' · '+visited+' PDFs examinados…');
+            value=reuse?old.value:await digest(f);
+            if(!value){fail++;continue}
+            if(unique.has(value))dupes++;
+            else unique.set(value,path);
+          }
+          if(!reuse)changed=true;next.set(path,{size:f.size,time:f.lastModified,value});
+        }catch(e){
+          if(e.name==='NotAllowedError')throw e;
+          if(catalog)badMeta++;else fail++;
+        }
+      }
+    }
+    try{
+      if(await dir.queryPermission({mode:'read'})!=='granted')throw new DOMException('Permissão necessária','NotAllowedError');
+      if(token!==epoch)return;
+      if(!diskInventory)message('Verificando a pasta '+dir.name+'…');
+      await walk(dir,'');
+      if(token!==epoch)return;
+      if(changed||cache.size!==next.size){
+        diskInventory=new Map();
+        for(const [hash,path] of unique)diskInventory.set(hash,meta.get(hash)||inventory.get(hash)||infer(path));
+        cache=next;refreshPDF();const active=document.activeElement;if(active?.matches('#sections input,#sections textarea'))active.addEventListener('blur',()=>setTimeout(render,250),{once:true});else render();
+      }
+      message('Pasta '+dir.name+' · '+new Date().toLocaleTimeString('pt-BR')+' · '+'PDFs examinados: '+visited+' · Cópias repetidas: '+dupes+(fail?' · Falhas de leitura ou formato: '+fail:'')+(badMeta?' · Catálogos ilegíveis: '+badMeta:'')+(remembered?'':' · conexão apenas nesta sessão'),!!(fail||badMeta));
+    }catch(e){
+      if(token!==epoch)return;
+      paused=e.name==='NotAllowedError';
+      message((paused?'Clique em Autorizar leitura para continuar.':'Não foi possível ler a pasta. Verifique se foi movida ou desconectada.')+(diskInventory?' Exibindo a última contagem.':' Exibindo os catálogos.'),true);
+    }finally{if(token===epoch){busy=false;last=Date.now();controls()}}
+  }
+  async function attach(handle,save){
+    const token=++epoch;root=handle;paused=true;controls();
+    try{
+      if(save)try{await storage('put',handle)}catch{remembered=false}
+      const ok=await handle.queryPermission({mode:'read'});
+      if(token!==epoch)return;
+      if(ok!=='granted'){message('Pasta '+handle.name+' · autorize a leitura. Por enquanto, os totais são dos catálogos.');return}
+      paused=false;await scan();
+    }catch{if(token===epoch)message('Conecte a pasta novamente.',true)}
+  }
+  choose.onclick=async()=>{
+    try{const h=await window.showDirectoryPicker({id:'ylume-provas',mode:'read'});await attach(h,true)}
+    catch(e){if(e.name!=='AbortError')message('Selecione diretamente a subpasta provas dentro de Downloads.',true)}
+  };
+  sync.onclick=async()=>{
+    try{
+      if(paused&&await root.requestPermission({mode:'read'})!=='granted'){message('Leitura não autorizada. Os números não foram atualizados.',true);return}
+      paused=false;await scan(true);
+    }catch{message('Desconecte e selecione a pasta novamente.',true)}
+  };
+  leave.onclick=async()=>{
+    epoch++;root=null;cache.clear();diskInventory=null;busy=paused=false;remembered=true;
+    controls();refreshPDF();render();message('Pasta desconectada. Exibindo os catálogos.');
+    try{await storage('delete')}catch{message('Conexão encerrada. A preferência salva pode permanecer no navegador.',true)}
+  };
+  function tick(){if(root&&!document.hidden&&Date.now()-last>=59000)scan()}
+  setInterval(tick,60000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)scan()});
+  controls();
+  storage('get').then(handle=>{if(handle&&!epoch)attach(handle,false)}).catch(()=>{});
+})();

@@ -949,3 +949,9 @@ h1 {
   background: #eaf5ef;
   color: #265e43;
 }
+
+.inv [hidden]{display:none!important}
+#chooseDir,#syncDir,#leaveDir{margin:0 5px 8px 0}
+#dirState{clear:both;color:#5b478a;font-size:13px;line-height:1.5;margin:6px 0 10px;overflow-wrap:anywhere}
+#dirState[data-error="true"]{color:#973e18}
+#dist,#bindRows{overflow-wrap:anywhere}

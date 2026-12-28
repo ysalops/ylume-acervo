@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Ylume · Checklist do acervo médico</title>
 
-    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./style.css?v=17" />
   </head>
   <body>
     <div class="shell">
@@ -176,11 +176,13 @@
               multiple
               accept=".json"
             />
+            <button id="chooseDir" class="btn primary">Conectar pasta provas</button>
+            <button id="syncDir" class="btn" hidden>Atualizar agora</button>
+            <button id="leaveDir" class="btn" hidden>Desconectar</button>
+            <div id="dirState" role="status" aria-live="polite"></div>
             <strong id="figures"></strong>
             <p>
-              Inclui os lotes de residência 15.0 e 15.1. Importe lista.json ou
-              catalogo.json para somar outros lotes. A contagem usa o SHA-256
-              dos catálogos, sem verificar os PDFs no disco.
+              <span id="dirHint">Sem pasta conectada, os números vêm dos catálogos, incluindo os lotes 15.0 e 15.1. Conecte a pasta para contar apenas os PDFs presentes no computador. A leitura é local e não envia arquivos.</span>
             </p>
             <div id="feedback" role="status"></div>
             <details open>
@@ -248,6 +250,6 @@
         </section>
       </main>
     </div>
-    <script src="./app.js"></script>
+    <script src="./app.js?v=17"></script>
   </body>
 </html>
